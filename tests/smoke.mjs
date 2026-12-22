@@ -109,7 +109,10 @@ test("the deployment stamps a visible branch and commit version", async () => {
   const workflow = await readFile(new URL(".github/workflows/deploy-pages.yml", root), "utf8");
   const app = await readFile(new URL("html/app.js", root), "utf8");
   const translations = await readFile(new URL("html/i18n.js", root), "utf8");
-  assert.match(version, /version: "1\.1\.1"/);
+  const changelog = await readFile(new URL("CHANGELOG.md", root), "utf8");
+  const latestRelease = changelog.match(/^## \[(\d+\.\d+\.\d+)\] - \d{4}-\d{2}-\d{2}$/m)?.[1];
+  assert.ok(latestRelease, "The changelog lists a versioned release");
+  assert.equal(version.match(/version: "([^"]+)"/)?.[1], latestRelease);
   assert.match(version, /environment: "production"/);
   assert.match(version, /branch: "main"/);
   assert.doesNotMatch(version, /development|local/);
@@ -127,6 +130,52 @@ test("the deployment stamps a visible branch and commit version", async () => {
   assert.match(translations, /Version \{version\} · \{environment\} · build \{commit\} · branch \{branch\}/);
   assert.match(translations, /Versie \{version\} · \{environment\} · branch \{branch\}/);
   assert.match(app, /build\.commit \? "buildVersion" : "sourceVersion"/);
+});
+
+test("price suggestions request the selected day fresh, including before 15:00", async () => {
+  await import(new URL("html/market-prices.js", root));
+  const market = globalThis.LaundryMarketPrices;
+  const planning = new Date(2026, 11, 31, 13, 30);
+  const midnight = new Date(2027, 0, 1).getTime();
+  const dates = [];
+  const fetchPrices = async (url, options) => {
+    const date = new URL(url).searchParams.get("date");
+    dates.push(date);
+    assert.equal(options.cache, "no-store");
+    const start = date === "01-01-2027" ? midnight : new Date(2026, 11, 31).getTime();
+    const base = Array.from({ length: 96 }, (_, index) => ({
+      start: new Date(start + index * 900000).toISOString(),
+      end: new Date(start + (index + 1) * 900000).toISOString(),
+      price: { value: index < 12 ? "0.05" : "0.20" }
+    }));
+    return Response.json({ base });
+  };
+  const today = await market.loadPricePoints(planning, 0, fetchPrices);
+  const tomorrow = await market.loadPricePoints(planning, 1, fetchPrices);
+  assert.deepEqual(dates, ["31-12-2026", "01-01-2027"]);
+  assert.equal(market.hasPricesForDay(today, planning, 1), false);
+  assert.equal(market.hasPricesForDay(tomorrow, planning, 1), true);
+  const suggestion = market.findCheapestSchedule(tomorrow, planning, 78, 1);
+  assert.equal(suggestion.start, midnight + 12 * 60000);
+  assert.equal(suggestion.average, 50);
+
+  const app = await readFile(new URL("html/app.js", root), "utf8");
+  assert.match(app, /loadPricePoints\(planning, dayOffset\)/);
+});
+
+test("the price feed distinguishes an unpublished day from an API failure", async () => {
+  await import(new URL("html/market-prices.js", root));
+  const { loadPricePoints } = globalThis.LaundryMarketPrices;
+  const planning = new Date(2026, 11, 31, 12);
+  assert.deepEqual(await loadPricePoints(planning, 1, async () =>
+    Response.json({ code: 5, message: "no prices found for the given date" }, { status: 404 })), []);
+  assert.deepEqual(await loadPricePoints(planning, 1, async () => Response.json({ base: [] })), []);
+  await assert.rejects(loadPricePoints(planning, 1, async () =>
+    Response.json({ message: "Not Found" }, { status: 404 })), /returned 404/);
+  await assert.rejects(loadPricePoints(planning, 1, async () =>
+    Response.json({}, { status: 503 })), /returned 503/);
+  await assert.rejects(loadPricePoints(planning, 1, async () =>
+    Response.json({ changedShape: [] })), /unexpected response/);
 });
 
 test("the market helper chooses the smartest timer value selectable right now", async () => {
@@ -391,7 +440,9 @@ test("the interface supports remembered English and Dutch translations", async (
   assert.match(script, /exacte marktkwartieren/);
   assert.match(script, /raw wholesale market price/);
   assert.match(script, /kale beursprijs/);
-  assert.match(script, /normally published around 15:00/);
+  assert.match(script, /Publication times vary/);
+  assert.match(script, /Het publicatiemoment wisselt/);
+  assert.doesNotMatch(script, /15:00/);
   assert.match(script, /No cheap window left today/);
   assert.match(script, /Geen goedkoop venster meer vandaag/);
   assert.match(script, /Find the best value to set now/);

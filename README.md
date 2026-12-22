@@ -61,7 +61,7 @@ See the [changelog](CHANGELOG.md) for release history and recent changes.
 
 The **Suggest today** and **Suggest tomorrow** buttons download Dutch prices from [EnergyZero’s public API](https://external.docs.api.staging.energyzero.nl/docs/api/rest/public/public-api/). Its `base` stream supplies the raw market price in `€/kWh` at 15-minute resolution, without VAT or other additions. Laundry Window converts that stream to `€/MWh` internally and offers tomorrow as soon as both its prices and a valid washer setting are available.
 
-EnergyZero states that next-day electricity prices normally appear around **15:00**. The previous Utilitarian mirror sometimes lagged after the underlying market had already published; it has been removed from the application.
+Each button requests its own calendar date directly from EnergyZero. **Suggest tomorrow** works as soon as the API returns tomorrow’s prices; there is no clock cutoff. The Dutch day-ahead market normally finalises prices around **13:05 Dutch time**, but publication can vary and EnergyZero’s API may update later. See the [day-ahead market timetable](https://www.epexspot.com/sites/default/files/download_center_files/sdac-fallback-manual.pdf#page=7).
 
 Laundry Window evaluates the selected programme duration against immediate Start now and every timer value supported by the selected machine **at the current planning time**. For an end timer it subtracts the cycle duration from the selected completion offset; for a start timer it adds the delay before the cycle begins. Values that would imply the wash had already started are rejected.
 

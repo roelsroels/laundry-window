@@ -4,6 +4,12 @@ All notable changes to Laundry Window are recorded here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-22
+
+### Fixed
+
+- Request tomorrow’s EnergyZero prices directly instead of looking for them in today’s response. Suggestions use fresh data whenever requested, with no fixed publication-time cutoff.
+
 ## [1.1.1] - 2026-11-12
 
 ### Changed
@@ -91,7 +97,8 @@ All notable changes to Laundry Window are recorded here. The format follows [Kee
 - Added a clear “no cheap window left today” result instead of recommending an immediate wash after the identified window had expired ([#13](https://github.com/roelsroels/laundry-window/pull/13)).
 - Applied scheduling fixes generically across all brands and timer modes rather than special-casing individual Samsung or Bosch profiles ([#14](https://github.com/roelsroels/laundry-window/pull/14)).
 
-[Unreleased]: https://github.com/roelsroels/laundry-window/compare/v1.1.1...HEAD
+[Unreleased]: https://github.com/roelsroels/laundry-window/compare/v1.1.2...HEAD
+[1.1.2]: https://github.com/roelsroels/laundry-window/compare/v1.1.1...v1.1.2
 [1.1.1]: https://github.com/roelsroels/laundry-window/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/roelsroels/laundry-window/compare/v1.0.3...v1.1.0
 [1.0.3]: https://github.com/roelsroels/laundry-window/compare/v1.0.2...v1.0.3

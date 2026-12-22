@@ -333,11 +333,12 @@
     setMarketStatus(t("fetching"));
 
     try {
-      const response = await fetch(marketPrices.priceUrl(planning));
-      if (!response.ok) throw new Error(`Price service returned ${response.status}`);
-      const points = marketPrices.energyZeroPricePoints(await response.json());
+      const points = await marketPrices.loadPricePoints(planning, dayOffset);
+      if (!marketPrices.hasPricesForDay(points, planning, dayOffset)) {
+        setMarketStatus(t(dayOffset === 1 ? "tomorrowUnavailable" : "marketError"), "error");
+        return;
+      }
       const intervals = marketPrices.normalisePricePoints(points);
-      if (!intervals.length) throw new Error("The price feed returned no usable values");
       const timerRange = currentMachine().timerRange;
       const margin = Number($("#safety-margin").value);
       const idealSchedule = marketPrices.findCheapestDaySchedule(points, planning, cycleMinutes(), dayOffset);
@@ -380,8 +381,7 @@
       }
 
       if (!best || !cheapWindow) {
-        const unavailable = dayOffset === 1 && !marketPrices.hasPricesForDay(points, planning, dayOffset);
-        setMarketStatus(t(unavailable ? "tomorrowUnavailable" : "noDayFit", { day: t(dayOffset ? "tomorrow" : "today"), min: timerValueText(timerRange.min), max: timerValueText(timerRange.max), timer: localised(currentMachine().timer) }), "error");
+        setMarketStatus(t("noDayFit", { day: t(dayOffset ? "tomorrow" : "today"), min: timerValueText(timerRange.min), max: timerValueText(timerRange.max), timer: localised(currentMachine().timer) }), "error");
         return;
       }
 

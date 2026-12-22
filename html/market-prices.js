@@ -6,8 +6,8 @@
   const hour = 60 * minute;
   const priceTieThreshold = 1;
 
-  function priceUrl(referenceDate) {
-    const date = new Date(referenceDate);
+  function priceUrl(referenceDate, dayOffset = 0) {
+    const date = new Date(localDayBounds(referenceDate, dayOffset).start);
     const day = String(date.getDate()).padStart(2, "0");
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const params = new URLSearchParams({
@@ -23,6 +23,21 @@
       timestamp: item.start,
       value: Number(item.price?.value) * 1000
     })).filter((item) => Number.isFinite(item.value));
+  }
+
+  async function loadPricePoints(referenceDate, dayOffset, fetchPrices = fetch) {
+    const response = await fetchPrices(priceUrl(referenceDate, dayOffset), { cache: "no-store" });
+    if (response.status === 404) {
+      const error = await response.json();
+      if (error?.code === 5 && error.message === "no prices found for the given date") return [];
+    }
+    if (!response.ok) throw new Error(`Price service returned ${response.status}`);
+
+    const payload = await response.json();
+    if (!Array.isArray(payload?.base)) throw new Error("The price feed returned an unexpected response");
+    const points = energyZeroPricePoints(payload);
+    if (payload.base.length && !normalisePricePoints(points).length) throw new Error("The price feed returned no usable values");
+    return points;
   }
 
   function normalisePricePoints(rawPoints) {
@@ -257,5 +272,5 @@
   }
 
   const scope = typeof window === "undefined" ? globalThis : window;
-  scope.LaundryMarketPrices = { API_URL, energyZeroPricePoints, findCheapestDaySchedule, findCheapestSchedule, findLowPriceWindow, hasPricesForDay, isPastTodayWindow, latestSafeStart, normalisePricePoints, priceUrl, priceWindowForSchedule, scheduleForTimer, timelineCoverage, timerChoices, timerHorizonBlock };
+  scope.LaundryMarketPrices = { API_URL, energyZeroPricePoints, findCheapestDaySchedule, findCheapestSchedule, findLowPriceWindow, hasPricesForDay, isPastTodayWindow, latestSafeStart, loadPricePoints, normalisePricePoints, priceUrl, priceWindowForSchedule, scheduleForTimer, timelineCoverage, timerChoices, timerHorizonBlock };
 })();
